@@ -1,6 +1,6 @@
 *For agents: this spec is the source of truth. Where it disagrees with the code, the code is wrong. Don't edit the spec unless explicitly asked.*
 
-`aldan` is a tiny utility layer for your local agents. For now, it does two things.
+`aldan` is a tiny utility layer for your local agents.
 
 **Index.** It keeps a searchable copy of your conversation history in SQLite: what you asked and what the agents answered.
 The index is brain-dead, local and best-effort. It holds only what you typed and the agents' final text answers. Empty messages, reasoning, tool calls, commentary and internal agent chats are left out. Some lag, and incomplete ancestry in old sessions, are acceptable. One reader of the saved transcripts serves both live updates and backfill, so hook payloads are not captured directly. Indexed data is never deleted. The index grows only when real use demands it: no speculative infrastructure, no extra services and no guessed ancestry.
@@ -30,6 +30,23 @@ Message schema:
 }
 ```
 
-Program iteslf is a Go CLI, installed on `PATH` as `aldan`. `aldan install` adds the hooks and the note, and `aldan uninstall` removes them, the database and the binary.
+## Delegation
 
-The note's text lives in `prompts.go`.
+Claude Code launches ordinary subagents. The bundled `codex-delegate` plugin can route an eligible new `Agent` call to Codex after Claude Code checks permissions. The main conversation stays in Claude. Forks, teams, isolated checkouts and native resumes keep their original execution path.
+
+The plugin reads the `delegate` object in `~/.aldan/config.json` for each new decision. [config.example.json](config.example.json) defines the defaults.
+
+- `threshold` is an integer from 0 to 100, default 25. A positive threshold triggers a decision when the remaining percentage in either the five-hour or weekly window is strictly below it. Ignore expired or invalid readings. If neither window qualifies, keep the task in Claude without calling Haiku. Zero skips the quota check and asks Haiku for every eligible task.
+- `prompt` is a nonempty string of routing instructions. The default favors self-contained work of any agent type. It keeps tasks that depend on conversation history, custom agent instructions or unavailable tools in Claude.
+
+Haiku receives the rules, agent type, description and task in one short request. It chooses Claude, read-only Codex or Codex with workspace edits. Invalid configuration, an unavailable routing model or an ambiguous reply keeps the task in Claude. A zero threshold still respects this decision.
+
+Codex receives the task and role in the current directory. The plugin starts a local `codex app-server` over stdio for each active job. Codex can send code to OpenAI and runs commands in its own sandbox without per-command Claude approvals. Workspace writes require an explicit editing task and Claude Code mode `auto`, `acceptEdits` or `bypassPermissions`. Explore, Plan, nested agents and plan-mode calls cannot receive write access. Recheck permissions at execution and on resume. Access can only narrow.
+
+Claude Code owns foreground and background execution. `SendMessage` can steer an active job, and Codex can send progress back. `TaskStop` interrupts the job and leaves completed edits on disk. Once a thread exists, a follow-up to the same agent in the same session and directory can resume it without a new Haiku decision. Report execution failures without automatically replaying the task.
+
+## Installation
+
+The Go CLI runs as `aldan` on `PATH`. The binary embeds the plugin and default config. `aldan install` sets up hooks, permissions and the agent note from `prompts.go`, installs the plugin in `~/.claude/skills/codex-delegate` and creates the config only when missing. Reinstalling updates the plugin and preserves user settings. New Claude Code sessions load the plugin. Config edits take effect at the next routing decision.
+
+`aldan --help` lists the config path and both fields. `aldan uninstall` removes the integration, unmodified plugin files, the data directory (including config and database) and the binary.

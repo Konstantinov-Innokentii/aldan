@@ -1232,3 +1232,44 @@ func TestHelp(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestDelegation(t *testing.T) {
+	home := t.TempDir()
+	if err := install(home, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(home, ".claude", "skills", "codex-delegate")
+	for _, file := range []string{".claude-plugin/plugin.json", "hooks/hooks.json", "hooks/register.js", "hooks/codex.js"} {
+		if readFile(t, filepath.Join(root, file)) == "" {
+			t.Fatalf("empty plugin file %s", file)
+		}
+	}
+	path := filepath.Join(home, ".aldan", "config.json")
+	var config map[string]any
+	if err := json.Unmarshal([]byte(readFile(t, path)), &config); err != nil {
+		t.Fatal(err)
+	}
+	delegate, ok := config["delegate"].(map[string]any)
+	if !ok || delegate["threshold"] != float64(25) || len(delegate) != 2 || delegate["prompt"] == nil || delegate["prompt"] == "" {
+		t.Fatalf("unexpected defaults: %v", config)
+	}
+	for _, name := range []string{"~/.aldan/config.json", "delegate.threshold", "delegate.prompt"} {
+		if !strings.Contains(usage, name) {
+			t.Fatalf("help omits %s", name)
+		}
+	}
+	custom := `{"delegate":{"threshold":0,"prompt":"Only Explore"}}`
+	writeFile(t, path, custom)
+	if err := install(home, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, path); got != custom {
+		t.Fatalf("overwrote config: %s", got)
+	}
+	if err := uninstall(home, filepath.Join(home, "aldan"), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Fatalf("plugin still present: %v", err)
+	}
+}
