@@ -64,7 +64,7 @@ func install(home string, out io.Writer) error {
 			return err
 		}
 	}
-	return nil
+	return installDelegate(home, out)
 }
 
 // The note sits between these markers, so that install can replace and
@@ -270,6 +270,9 @@ func write(path string, old, updated []byte, out io.Writer) error {
 
 // uninstall removes what install added, the data directory and the binary.
 func uninstall(home, binary string, out io.Writer) error {
+	if err := syncDelegate(home, out, true); err != nil {
+		return err
+	}
 	err := updateJSON(filepath.Join(home, ".claude", "settings.json"), out, func(settings map[string]any) (bool, error) {
 		unhooked := false
 		for _, hook := range []struct{ event, command string }{{"Stop", syncCommand}, {"SessionStart", watchCommand}, {"Stop", watchCommand}} {

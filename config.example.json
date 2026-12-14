@@ -1,0 +1,6 @@
+{
+  "delegate": {
+    "threshold": 25,
+    "prompt": "Delegate self-contained tasks of any agent type to Codex, including code search, review, implementation and tests. Keep tasks in Claude if they need conversation history, special agent instructions or tools unavailable to Codex."
+  }
+}

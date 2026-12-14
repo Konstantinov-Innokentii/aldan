@@ -1,7 +1,14 @@
 package main
 
-// agentNote tells agents about the index and the messages.
-const agentNote = `## Past conversations
+// agentNote tells agents about delegation, the index and messages.
+const agentNote = `## Claude Code delegation
+
+In Claude Code, use ordinary subagents. Aldan handles delegation to Codex.
+If I ask to change global delegation rules, edit the delegate object in
+~/.aldan/config.json.
+Run aldan --help for the fields. Keep unrelated settings intact.
+
+## Past conversations
 
 My typed prompts and your final answers from Claude Code and Codex are indexed
 by aldan. Search it only when I refer to earlier work ("remember when...", "what

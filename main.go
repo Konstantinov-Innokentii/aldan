@@ -20,9 +20,17 @@ const usage = `usage:
   aldan watch        wait for this session's mail, print it to stderr and exit 2
   aldan search SQL   run read-only SQL against the index
   aldan sync         read new transcripts into the index
-  aldan install      add the hooks, the permission, the Codex sandbox access and the agent note
-  aldan uninstall    remove what install added, the database and the binary
-  aldan help         print this help`
+  aldan install      install hooks, permissions, the agent note and Codex delegation
+  aldan uninstall    remove installed components, the database and the binary
+  aldan help         print this help
+
+Claude Code delegation — edit ~/.aldan/config.json after aldan install
+  delegate.threshold   Ask Haiku below this remaining quota percentage in
+                       either the five-hour or weekly window (default 25).
+                       Set 0 to always ask, even when quota is unknown.
+  delegate.prompt      Tell Haiku which tasks to delegate in plain language.
+                       Example: "Only delegate Explore and code review."
+Changes apply to the next subagent. Delegated tasks may send code to OpenAI.`
 
 func main() {
 	home, err := os.UserHomeDir()
