@@ -32,7 +32,7 @@ Message schema:
 
 ## Delegation
 
-Claude Code launches ordinary subagents. The bundled `codex-delegate` plugin can route an eligible new `Agent` call to Codex after Claude Code checks permissions. The main conversation stays in Claude. Forks, teams, isolated checkouts and native resumes keep their original execution path.
+Claude Code launches ordinary subagents. The bundled `codex-delegate` plugin can route an eligible new `Agent` call to Codex after Claude Code checks permissions. The main conversation stays in Claude. Forks, teams, remote agents and native resumes keep their original execution path. A worktree agent runs Codex in its worktree.
 
 The plugin reads the `delegate` object in `~/.aldan/config.json` for each new decision. [config.example.json](config.example.json) defines the defaults.
 
