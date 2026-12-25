@@ -78,7 +78,7 @@ export async function runCodex($, job, signal) {
   const { token } = await $.process.open({
     argv: ['codex', 'app-server', '--stdio', '--disable', 'apps', '--disable', 'plugins',
       '--disable', 'multi_agent', '-c', 'sandbox_workspace_write.network_access=false',
-      '-c', 'sandbox_workspace_write.writable_roots=[]'],
+      '-c', 'sandbox_workspace_write.writable_roots=' + JSON.stringify(job.roots ?? [])],
     cwd: job.cwd
   })
   job.token = token

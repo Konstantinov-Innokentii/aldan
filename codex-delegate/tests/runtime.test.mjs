@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { register } from '../hooks/register.js'
 
-function fixture() {
+function fixture({ cwd } = {}) {
   const hooks = new Map()
   const store = new Map()
   const sessions = []
@@ -21,14 +21,18 @@ function fixture() {
       usage: async () => ({ rateLimits: [{ kind: 'seven_day', percentUsed: 90 }] })
     },
     agent: {
-      list: async () => [{ name: 'scout', id: 'agent' }],
+      list: async () => [{ name: 'scout', id: 'agent', cwd }],
       call: async event => { sent = event; return { text: 'delivered' } }
     },
     model: { complete: async () => { choices++; return { isAnswered: true, text: 'EDIT' } } },
     store: { get: async k => store.get(k), set: async (k, v) => store.set(k, v) },
     process: {
-      async open({ argv }) {
-        const token = { calls: [], out: [], turn: 0, argv }
+      async run(argv, init) {
+        const linked = init.cwd === '/repo/.claude/worktrees/agent'
+        return { exitCode: 0, stdout: linked ? '/repo/.git/worktrees/agent\n/repo/.git\n' : '.git\n.git\n' }
+      },
+      async open({ argv, cwd }) {
+        const token = { calls: [], out: [], turn: 0, argv, cwd }
         sessions.push(token)
         return { token }
       },
@@ -187,4 +191,28 @@ test('failure is surfaced without replaying a write or exposing stderr', async (
   assert.equal(first.closed, true)
   assert.equal(first.turn, 1)
   assert.equal(f.sessions.length, 1)
+})
+
+test('a worktree agent runs Codex in its worktree and can commit there', async () => {
+  const f = fixture({ cwd: '/repo/.claude/worktrees/agent' })
+  await f.launch()
+  const result = f.step()
+  const first = await f.running()
+  assert.equal(first.cwd, '/repo/.claude/worktrees/agent')
+  assert.equal(first.calls.find(c => c.method === 'thread/start').params.cwd, '/repo/.claude/worktrees/agent')
+  assert.ok(first.argv.includes('sandbox_workspace_write.writable_roots=' + JSON.stringify([
+    '/repo/.git/worktrees/agent', '/repo/.git/objects', '/repo/.git/refs', '/repo/.git/logs'])))
+  f.finish(first)
+  await result
+})
+
+test('the main checkout gets no extra writable folders', async () => {
+  const f = fixture()
+  await f.launch()
+  const result = f.step()
+  const first = await f.running()
+  assert.equal(first.cwd, '/repo')
+  assert.ok(first.argv.includes('sandbox_workspace_write.writable_roots=[]'))
+  f.finish(first)
+  await result
 })

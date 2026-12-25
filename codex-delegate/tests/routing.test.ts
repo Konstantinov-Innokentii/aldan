@@ -136,9 +136,15 @@ test('no workspace writes in the default permission mode', async ($, on) => {
   expect(runs).toHaveLength(0)
 })
 
-test('native lifecycle for isolated, forked and resumed tasks', async ($, on) => {
+test('a worktree agent can be delegated', async ($, on) => {
+  const { runs } = setup($, on)
+  await $.tool.run({ ...explore, isolation: 'worktree' })
+  expect(runs).toHaveLength(1)
+})
+
+test('native lifecycle for remote, forked and resumed tasks', async ($, on) => {
   const { choices } = setup($, on)
-  for (const extra of [{ isolation: 'worktree' }, { subagent_type: 'fork' },
+  for (const extra of [{ isolation: 'remote' }, { subagent_type: 'fork' },
       { resume: '42' } ] as const) {
     expect(await $.tool.run({ ...explore, ...extra })).toEqual({ deny: 'native' })
   }

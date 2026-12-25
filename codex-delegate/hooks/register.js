@@ -11,10 +11,30 @@ async function policy($) {
   return config
 }
 
-// Preserve native forks and isolated checkouts.
+// Preserve native forks and remote agents. A worktree agent runs Codex in its worktree.
 function eligible(e) {
   return e.prompt?.trim() && e.subagent_type !== 'fork' && !e.team_name && e.subagent_type !== 'codex-delegate:worker'
-    && !e.resume && !e.isolation
+    && !e.resume && (!e.isolation || e.isolation === 'worktree')
+}
+
+// The agent's own directory: its worktree under isolation, else the session's.
+async function agentCwd($, agentId) {
+  const agent = (await $.agent.list()).find(a => a.id === agentId)
+  return agent?.cwd ?? await $.session.cwd()
+}
+
+// Codex writes only in its directory. A linked worktree keeps its index and HEAD
+// in the main checkout's .git, so a commit there also needs these folders.
+async function gitRoots($, cwd) {
+  try {
+    const { exitCode, stdout } = await $.process.run(
+      ['git', 'rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'], { cwd })
+    const [dir, common] = stdout.trim().split('\n')
+    if (exitCode !== 0 || !dir || !common || dir === common) return []
+    return [dir, common + '/objects', common + '/refs', common + '/logs']
+  } catch {
+    return []
+  }
 }
 
 async function canEdit($) {
@@ -163,10 +183,11 @@ export function register(on) {
     let handback = false
     if (!job.finished) {
       try {
-        const cwd = await $.session.cwd()
+        const cwd = await agentCwd($, e.agentId)
         if (job.cwd && job.cwd !== cwd) throw new Error('Directory changed')
         job.cwd = cwd
         if (job.access === 'workspace-write' && !(await canEdit($))) job.access = 'read-only'
+        job.roots = job.access === 'workspace-write' ? await gitRoots($, cwd) : []
         const rows = await $.session.messages({ agentId: e.agentId, as: 'api', last: 4 })
         handback = Array.isArray(rows) && rows.some(row => row.role === 'user' &&
           row.content.some(block => block.type === 'text' && block.text?.includes('SubagentHandback(')))
