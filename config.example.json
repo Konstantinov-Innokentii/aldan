@@ -1,6 +1,5 @@
 {
   "delegate": {
-    "threshold": 25,
-    "prompt": "Delegate self-contained tasks of any agent type to Codex, including code search, review, implementation and tests. Keep tasks in Claude if they need conversation history, special agent instructions or tools unavailable to Codex."
+    "prompt": "If less than 25% of my 5-hour or 7-day Claude limit remains, delegate self-contained tasks of any agent type to Codex, including code search, review, implementation and tests. Keep tasks in Claude if they need conversation history, special agent instructions or tools unavailable to Codex. If neither limit is below 25%, keep everything in Claude."
   }
 }

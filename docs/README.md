@@ -4,27 +4,19 @@
 
 When Claude Code spawns a subagent, `aldan` can route it to Codex automatically. You keep using Claude Code's ordinary subagents, background tasks, `SendMessage`, and `TaskStop`—the main conversation stays in Claude.
 
-Ask Claude or Codex to update the global rules in plain language:
+Before each eligible subagent starts, Haiku reads your routing prompt and decides where the task goes. It also sees how much of your 5-hour and 7-day Claude limits remains, so the prompt can refer to them in plain language:
 
-> Update my Aldan settings to delegate only Explore searches when less than 15% of my Claude quota remains.
+> If less than 15% of my 5-hour limit remains, delegate Explore searches. Keep everything else in Claude.
 
-Or edit `~/.aldan/config.json` directly:
+Change the prompt in the terminal. Press Enter to keep the current one, or type `/default` to restore [the default](../config.example.json), which delegates self-contained tasks when less than 25% of either limit remains.
 
-```json
-{
-  "delegate": {
-    "threshold": 15,
-    "prompt": "Only delegate Explore tasks that search the codebase."
-  }
-}
+```bash
+aldan configure
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `delegate.threshold` | Integer from `0` to `100` (default `25`). When positive, Haiku is called only if the remaining quota in either the five-hour or weekly window is strictly below this percentage. At `25%` in both windows, Claude keeps the task. Set `0` to ask Haiku for every eligible task, even without quota data. |
-| `delegate.prompt` | Nonempty routing instructions for Haiku. The [default prompt](../config.example.json) favors self-contained tasks of any agent type and keeps tasks that need conversation history, custom agent instructions, or unavailable tools in Claude. Haiku can keep a task in Claude at any threshold. |
+You can also ask Claude or Codex to change it, or edit `delegate.prompt` in `~/.aldan/config.json`.
 
-Changes apply to the next new subagent across all projects. Run `aldan --help` to see the config path and fields. Missing or invalid settings leave new tasks in Claude.
+Changes apply to the next new subagent across all projects. A limit that Claude Code does not report is shown to Haiku as `unknown`. If the prompt is missing or Haiku does not answer, the task stays in Claude.
 
 ### Permissions and task lifecycle
 
