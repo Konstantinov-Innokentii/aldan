@@ -1269,7 +1269,7 @@ func TestConfigureChangesTheRoutingPrompt(t *testing.T) {
 	path := filepath.Join(home, ".aldan", "config.json")
 	defaults := readFile(t, path)
 	configured := func(input string) string {
-		if err := configure(home, strings.NewReader(input), io.Discard); err != nil {
+		if err := configureDelegation(home, strings.NewReader(input), io.Discard); err != nil {
 			t.Fatal(err)
 		}
 		return readFile(t, path)
@@ -1305,7 +1305,7 @@ func TestDelegation(t *testing.T) {
 	if !ok || len(delegate) != 1 || delegate["prompt"] == nil || delegate["prompt"] == "" {
 		t.Fatalf("unexpected defaults: %v", config)
 	}
-	for _, name := range []string{"~/.aldan/config.json", "aldan configure", "delegate.prompt"} {
+	for _, name := range []string{"~/.aldan/config.json", "aldan delegation configure", "delegate.prompt"} {
 		if !strings.Contains(usage, name) {
 			t.Fatalf("help omits %s", name)
 		}

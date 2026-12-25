@@ -40,8 +40,8 @@ func installPlugin(home string, out io.Writer) error {
 	return syncPlugin(home, out, false)
 }
 
-// configure shows the routing prompt and asks for a new one.
-func configure(home string, in io.Reader, out io.Writer) error {
+// configureDelegation shows the routing prompt and asks for a new one.
+func configureDelegation(home string, in io.Reader, out io.Writer) error {
 	return updateJSON(filepath.Join(home, ".aldan", "config.json"), out, func(settings map[string]any) (bool, error) {
 		delegate, err := child(settings, "delegate")
 		if err != nil {
