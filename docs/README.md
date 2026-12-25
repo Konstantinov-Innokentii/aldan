@@ -11,7 +11,7 @@ Before each eligible subagent starts, Haiku reads your routing prompt and decide
 Change the prompt in the terminal. Press Enter to keep the current one, or type `/default` to restore [the default](../config.example.json), which delegates self-contained tasks when less than 25% of either limit remains.
 
 ```bash
-aldan configure
+aldan delegation configure
 ```
 
 You can also ask Claude or Codex to change it, or edit `delegate.prompt` in `~/.aldan/config.json`.

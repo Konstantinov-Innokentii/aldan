@@ -21,7 +21,8 @@ const usage = `usage:
   aldan watch        wait for this session's mail, print it to stderr and exit 2
   aldan search SQL   run read-only SQL against the index
   aldan sync         read new transcripts into the index
-  aldan configure    show and change the routing prompt for delegation to Codex
+  aldan delegation configure
+                     show and change the routing prompt for delegation to Codex
   aldan install      install the Claude Code plugin, Codex hook, permissions and agent note
   aldan uninstall    remove installed components, the database and the binary
   aldan version      print the version
@@ -68,8 +69,11 @@ func run(args []string, home string, out io.Writer) error {
 		}
 		_, err := fmt.Fprintln(out, info.Main.Version)
 		return err
-	case "configure":
-		return configure(home, os.Stdin, out)
+	case "delegation":
+		if len(args) != 1 || args[0] != "configure" {
+			return errors.New("usage: aldan delegation configure")
+		}
+		return configureDelegation(home, os.Stdin, out)
 	case "install":
 		return install(home, out)
 	case "uninstall":
