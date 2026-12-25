@@ -9,16 +9,17 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 //go:embed config.example.json
 var defaultConfig []byte
 
-//go:embed codex-delegate/.claude-plugin/plugin.json codex-delegate/hooks/hooks.json codex-delegate/hooks/*.js
-var delegateFiles embed.FS
+//go:embed plugin/.claude-plugin/plugin.json plugin/hooks/hooks.json plugin/hooks/*.js
+var pluginFiles embed.FS
 
 // Only create the config once. Reinstalling updates the plugin and keeps user rules.
-func installDelegate(home string, out io.Writer) error {
+func installPlugin(home string, out io.Writer) error {
 	path := filepath.Join(home, ".aldan", "config.json")
 	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
 		if err := write(path, nil, defaultConfig, out); err != nil {
@@ -27,17 +28,25 @@ func installDelegate(home string, out io.Writer) error {
 	} else if err != nil {
 		return err
 	}
-	return syncDelegate(home, out, false)
+	// The plugin was called codex-delegate when it held only delegation.
+	old := filepath.Join(home, ".claude", "skills", "codex-delegate")
+	if _, err := os.Stat(old); err == nil {
+		if err := os.RemoveAll(old); err != nil {
+			return err
+		}
+		fmt.Fprintln(out, "removed", old)
+	}
+	return syncPlugin(home, out, false)
 }
 
-func syncDelegate(home string, out io.Writer, remove bool) error {
-	skills := filepath.Join(home, ".claude", "skills")
-	err := fs.WalkDir(delegateFiles, "codex-delegate", func(name string, d fs.DirEntry, err error) error {
+func syncPlugin(home string, out io.Writer, remove bool) error {
+	root := filepath.Join(home, ".claude", "skills", "aldan")
+	err := fs.WalkDir(pluginFiles, "plugin", func(name string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		path := filepath.Join(skills, name)
-		data, err := delegateFiles.ReadFile(name)
+		path := filepath.Join(root, strings.TrimPrefix(name, "plugin/"))
+		data, err := pluginFiles.ReadFile(name)
 		if err != nil {
 			return err
 		}
@@ -60,7 +69,6 @@ func syncDelegate(home string, out io.Writer, remove bool) error {
 		return nil
 	})
 	if remove && err == nil {
-		root := filepath.Join(skills, "codex-delegate")
 		// Remove only empty directories, leaving backups and user files.
 		os.Remove(filepath.Join(root, "hooks"))
 		os.Remove(filepath.Join(root, ".claude-plugin"))

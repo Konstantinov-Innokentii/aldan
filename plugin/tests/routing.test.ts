@@ -24,7 +24,7 @@ function setup($: Engine, on: On, { limits = [low] as SessionRateLimit[], mode =
       cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }
   })
   on('agent.spawn', (_, e) => {
-    if (e.subagentType === 'codex-delegate:worker') runs.push(e)
+    if (e.subagentType === 'aldan:worker') runs.push(e)
     return { model: 'haiku', agentId: 'agent1' }
   })
   on('tool.run', { tool: 'Agent' }, async (_, e) => {
