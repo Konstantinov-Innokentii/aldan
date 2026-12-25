@@ -2,11 +2,11 @@
   "modules": ["./register.js"],
   "hooks": {
     "SessionStart": [
-      { "hooks": [{ "type": "command", "command": "aldan watch", "asyncRewake": true, "timeout": 31536000 }] }
+      { "hooks": [{ "type": "command", "command": "aldan watch", "async": true, "asyncRewake": true, "timeout": 31536000 }] }
     ],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "aldan sync >/dev/null", "async": true, "timeout": 60 }] },
-      { "hooks": [{ "type": "command", "command": "aldan watch", "asyncRewake": true, "timeout": 31536000 }] }
+      { "hooks": [{ "type": "command", "command": "aldan watch", "async": true, "asyncRewake": true, "timeout": 31536000 }] }
     ]
   }
 }
