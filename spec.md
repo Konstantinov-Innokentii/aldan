@@ -30,23 +30,22 @@ Message schema:
 }
 ```
 
-## Delegation
+**Delegation.** Claude Code can hand off subagents to Codex when your Claude quota runs low. The main conversation stays in Claude.
+Delegation is local and conservative. Only eligible new `Agent` calls are routed: forks, teams, remote agents and native resumes stay in Claude, while a worktree agent runs Codex in its worktree. Invalid config, an unavailable routing model or an ambiguous reply keeps the task in Claude. Codex can send code to OpenAI and runs commands in its own sandbox without per-command Claude approvals.
 
-Claude Code launches ordinary subagents. The bundled `codex-delegate` plugin can route an eligible new `Agent` call to Codex after Claude Code checks permissions. The main conversation stays in Claude. Forks, teams, remote agents and native resumes keep their original execution path. A worktree agent runs Codex in its worktree.
+How it works: the `aldan` plugin for Claude Code intercepts eligible `Agent` calls after Claude Code checks permissions. On each new decision it reads the `delegate` object in `~/.aldan/config.json` (defaults are in [config.example.json](config.example.json)), so config edits take effect on the next subagent.
 
-The plugin reads the `delegate` object in `~/.aldan/config.json` for each new decision. [config.example.json](config.example.json) defines the defaults.
+`delegate.threshold` is an integer from 0 to 100, default 25. When it is positive, a decision runs only if the remaining quota in either the five-hour or weekly window is strictly below it. Expired or invalid readings are ignored, and if neither window qualifies, the task stays in Claude without calling Haiku. Setting it to 0 skips the quota check and asks Haiku for every eligible task.
 
-- `threshold` is an integer from 0 to 100, default 25. A positive threshold triggers a decision when the remaining percentage in either the five-hour or weekly window is strictly below it. Ignore expired or invalid readings. If neither window qualifies, keep the task in Claude without calling Haiku. Zero skips the quota check and asks Haiku for every eligible task.
-- `prompt` is a nonempty string of routing instructions. The default favors self-contained work of any agent type. It keeps tasks that depend on conversation history, custom agent instructions or unavailable tools in Claude.
+`delegate.prompt` is a nonempty string of routing instructions. The default favors self-contained work of any agent type and keeps tasks that need conversation history, custom agent instructions or unavailable tools in Claude.
 
-Haiku receives the rules, agent type, description and task in one short request. It chooses Claude, read-only Codex or Codex with workspace edits. Invalid configuration, an unavailable routing model or an ambiguous reply keeps the task in Claude. A zero threshold still respects this decision.
+Haiku gets the rules, agent type, description and task in one short request and chooses Claude, read-only Codex or Codex with workspace edits. Even with `threshold` set to 0, Haiku's decision is respected.
 
-Codex receives the task and role in the current directory. The plugin starts a local `codex app-server` over stdio for each active job. Codex can send code to OpenAI and runs commands in its own sandbox without per-command Claude approvals. Workspace writes require an explicit editing task and Claude Code mode `auto`, `acceptEdits` or `bypassPermissions`. Explore, Plan, nested agents and plan-mode calls cannot receive write access. Recheck permissions at execution and on resume. Access can only narrow.
+Codex: the plugin starts a local `codex app-server` over stdio for each active job and passes the task and role in the agent's working directory. Workspace edits require an explicit editing task and Claude Code mode `auto`, `acceptEdits` or `bypassPermissions`. Explore, Plan, nested agents and plan-mode calls never get write access. Permissions are checked again at execution and on resume, and access can only narrow.
 
-Claude Code owns foreground and background execution. `SendMessage` can steer an active job, and Codex can send progress back. `TaskStop` interrupts the job and leaves completed edits on disk. Once a thread exists, a follow-up to the same agent in the same session and directory can resume it without a new Haiku decision. Report execution failures without automatically replaying the task.
+Claude Code owns foreground and background execution. `SendMessage` steers an active job, and Codex can send progress back. `TaskStop` interrupts the job and leaves any completed edits on disk. Once a thread exists, a follow-up to the same agent in the same session and directory resumes it without calling Haiku again. Execution failures are reported without automatically replaying the task.
 
-## Installation
 
-The Go CLI runs as `aldan` on `PATH`. The binary embeds the plugin and default config. `aldan install` sets up hooks, permissions and the agent note from `prompts.go`, installs the plugin in `~/.claude/skills/codex-delegate` and creates the config only when missing. Reinstalling updates the plugin and preserves user settings. New Claude Code sessions load the plugin. Config edits take effect at the next routing decision.
+The program itself is a Go CLI, installed on `PATH` as `aldan` with `go install`, with the plugin and default config embedded in the binary. Everything that runs inside Claude Code lives in one plugin, `aldan`: the `sync` and `watch` hooks and delegation. `aldan install` installs the plugin into `~/.claude/skills/aldan`, sets up the Codex hook, permissions and the agent note from `prompts.go`, and creates `~/.aldan/config.json` only when it is missing. It also removes the older `codex-delegate` plugin and the hooks that used to be in `~/.claude/settings.json`. Reinstalling updates the plugin and keeps user settings. New Claude Code sessions load the plugin. `aldan --help` lists the config path and both `delegate` fields, and `aldan version` prints the version. `aldan uninstall` removes the integration, unmodified plugin files, the `~/.aldan` data directory (including config and database) and the binary.
 
-`aldan --help` lists the config path and both fields. `aldan uninstall` removes the integration, unmodified plugin files, the data directory (including config and database) and the binary.
+A version is a `v*` tag on `main`. Pushing it runs the tests and creates the GitHub release.
