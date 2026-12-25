@@ -13,7 +13,7 @@ function fixture({ cwd } = {}) {
   const $ = {
     ui: { log() {} },
     env: { get: async () => '/home/test' },
-    fs: { read: async () => JSON.stringify({ delegate: { threshold: 0, prompt: 'Delegate coding' } }) },
+    fs: { read: async () => JSON.stringify({ delegate: { prompt: 'Delegate coding' } }) },
     clock: { now: async () => 0 },
     state: { get: async () => ({ value: mode }) },
     session: {

@@ -4,9 +4,8 @@ package main
 const agentNote = `## Claude Code delegation
 
 In Claude Code, use ordinary subagents. Aldan handles delegation to Codex.
-If I ask to change global delegation rules, edit the delegate object in
-~/.aldan/config.json.
-Run aldan --help for the fields. Keep unrelated settings intact.
+If I ask to change global delegation rules, edit delegate.prompt in
+~/.aldan/config.json. Keep unrelated settings intact.
 
 ## Past conversations
 

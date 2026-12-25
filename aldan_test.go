@@ -1261,6 +1261,30 @@ func TestInstallReplacesTheOldPluginAndHooks(t *testing.T) {
 	}
 }
 
+func TestConfigureChangesTheRoutingPrompt(t *testing.T) {
+	home := t.TempDir()
+	if err := install(home, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home, ".aldan", "config.json")
+	defaults := readFile(t, path)
+	configured := func(input string) string {
+		if err := configure(home, strings.NewReader(input), io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		return readFile(t, path)
+	}
+	if got := configured("\n"); got != defaults {
+		t.Fatalf("Enter changed the config: %s", got)
+	}
+	if got := configured("Only Explore below 15%\n"); !strings.Contains(got, `"prompt": "Only Explore below 15%"`) {
+		t.Fatalf("prompt not saved: %s", got)
+	}
+	if got := configured("/default\n"); got != defaults {
+		t.Fatalf("/default did not restore the prompt: %s", got)
+	}
+}
+
 func TestDelegation(t *testing.T) {
 	home := t.TempDir()
 	if err := install(home, io.Discard); err != nil {
@@ -1278,15 +1302,15 @@ func TestDelegation(t *testing.T) {
 		t.Fatal(err)
 	}
 	delegate, ok := config["delegate"].(map[string]any)
-	if !ok || delegate["threshold"] != float64(25) || len(delegate) != 2 || delegate["prompt"] == nil || delegate["prompt"] == "" {
+	if !ok || len(delegate) != 1 || delegate["prompt"] == nil || delegate["prompt"] == "" {
 		t.Fatalf("unexpected defaults: %v", config)
 	}
-	for _, name := range []string{"~/.aldan/config.json", "delegate.threshold", "delegate.prompt"} {
+	for _, name := range []string{"~/.aldan/config.json", "aldan configure", "delegate.prompt"} {
 		if !strings.Contains(usage, name) {
 			t.Fatalf("help omits %s", name)
 		}
 	}
-	custom := `{"delegate":{"threshold":0,"prompt":"Only Explore"}}`
+	custom := `{"delegate":{"prompt":"Only Explore"}}`
 	writeFile(t, path, custom)
 	if err := install(home, io.Discard); err != nil {
 		t.Fatal(err)

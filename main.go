@@ -21,17 +21,17 @@ const usage = `usage:
   aldan watch        wait for this session's mail, print it to stderr and exit 2
   aldan search SQL   run read-only SQL against the index
   aldan sync         read new transcripts into the index
+  aldan configure    show and change the routing prompt for delegation to Codex
   aldan install      install the Claude Code plugin, Codex hook, permissions and agent note
   aldan uninstall    remove installed components, the database and the binary
   aldan version      print the version
   aldan help         print this help
 
-Claude Code delegation — edit ~/.aldan/config.json after aldan install
-  delegate.threshold   Ask Haiku below this remaining quota percentage in
-                       either the five-hour or weekly window (default 25).
-                       Set 0 to always ask, even when quota is unknown.
-  delegate.prompt      Tell Haiku which tasks to delegate in plain language.
-                       Example: "Only delegate Explore and code review."
+Claude Code delegation: Haiku follows a routing prompt to decide which subagent
+tasks go to Codex. It sees how much of your 5-hour and 7-day Claude limits
+remains, so the prompt can refer to them. Example: "If less than 20% of my 5-hour
+limit remains, delegate Explore and code review." The prompt is delegate.prompt in
+~/.aldan/config.json.
 Changes apply to the next subagent. Delegated tasks may send code to OpenAI.`
 
 func main() {
@@ -68,6 +68,8 @@ func run(args []string, home string, out io.Writer) error {
 		}
 		_, err := fmt.Fprintln(out, info.Main.Version)
 		return err
+	case "configure":
+		return configure(home, os.Stdin, out)
 	case "install":
 		return install(home, out)
 	case "uninstall":

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"embed"
 	"errors"
@@ -37,6 +38,38 @@ func installPlugin(home string, out io.Writer) error {
 		fmt.Fprintln(out, "removed", old)
 	}
 	return syncPlugin(home, out, false)
+}
+
+// configure shows the routing prompt and asks for a new one.
+func configure(home string, in io.Reader, out io.Writer) error {
+	return updateJSON(filepath.Join(home, ".aldan", "config.json"), out, func(settings map[string]any) (bool, error) {
+		delegate, err := child(settings, "delegate")
+		if err != nil {
+			return false, err
+		}
+		fmt.Fprintln(out, "Haiku sees how much of your 5-hour and 7-day Claude limits remains. The prompt can refer to them.")
+		current, _ := delegate["prompt"].(string)
+		fmt.Fprintln(out, "Routing prompt:", current)
+		fmt.Fprint(out, "New routing prompt (Enter to keep, /default to reset): ")
+		line, err := bufio.NewReader(in).ReadString('\n')
+		if err != nil && err != io.EOF {
+			return false, err
+		}
+		prompt := strings.TrimSpace(line)
+		switch prompt {
+		case "":
+			return false, nil
+		case "/default":
+			defaults, err := decodeObject(defaultConfig)
+			if err != nil {
+				return false, err
+			}
+			settings["delegate"] = defaults["delegate"]
+		default:
+			delegate["prompt"] = prompt
+		}
+		return true, nil
+	})
 }
 
 func syncPlugin(home string, out io.Writer, remove bool) error {
