@@ -1,6 +1,0 @@
-{
-  "name": "codex-delegate",
-  "version": "0.3.0",
-  "author": { "name": "Aldan", "url": "https://github.com/Konstantinov-Innokentii/aldan" },
-  "description": "Delegate Claude Code subagent tasks to Codex when quota is low. Edit ~/.aldan/config.json to set the threshold and routing prompt."
-}

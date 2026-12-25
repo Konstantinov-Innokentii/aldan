@@ -15,16 +15,15 @@
 
 Requires Go 1.26+. Delegation uses signed-in Claude Code and Codex CLIs on your PATH. Delegated tasks can send source code to OpenAI and edit workspace files.
 
-1. Clone the repo and build the binary into a directory on `PATH`. The hooks and the note call it as `aldan`:
+1. Install the binary. The hooks and the note call it as `aldan`, so Go's bin directory (`go env GOBIN`, or `$(go env GOPATH)/bin` if that is empty) must be on `PATH`:
 
    ```bash
-   git clone https://github.com/Konstantinov-Innokentii/aldan.git
-   cd aldan
-   mkdir -p ~/.local/bin
-   go build -o ~/.local/bin/aldan .
+   go install github.com/Konstantinov-Innokentii/aldan@latest
    ```
 
-2. Install the hooks, permissions and delegation plugin:
+   If `which -a aldan` also lists a copy built from a checkout, such as `~/.local/bin/aldan`, delete that copy.
+
+2. Install the Claude Code plugin, the Codex hook and the permissions:
 
    ```bash
    aldan install
@@ -32,13 +31,14 @@ Requires Go 1.26+. Delegation uses signed-in Claude Code and Codex CLIs on your 
 
    Aldan keeps a `.bak` copy when changing an existing file.
 
-   - `~/.claude/settings.json`: a `Stop` hook that runs `aldan sync`, a `SessionStart` and a `Stop` hook that run `aldan watch`, and the `Bash(aldan:*)` permission.
-   - `~/.codex/hooks.json`: the same `Stop` hook.
+   - `~/.claude/skills/aldan`: the Claude Code plugin. It holds a `Stop` hook that runs `aldan sync`, a `SessionStart` and a `Stop` hook that run `aldan watch`, and delegation to Codex.
+   - `~/.claude/settings.json`: the `Bash(aldan:*)` permission.
+   - `~/.codex/hooks.json`: a `Stop` hook that runs `aldan sync`.
    - `~/.codex/rules/aldan.rules`: a rule that lets `aldan send` run outside the sandbox, so it can hand messages to `codex queue`.
    - `~/.codex/config.toml`: write access to `~/.aldan`. If an existing `[sandbox_workspace_write]` section omits this directory, the command stops and says what to add.
    - `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`: instructions for searching history, sending messages and configuring delegation.
 
-   It also installs the plugin under `~/.claude/skills/codex-delegate` and creates [the default configuration](config.example.json) at `~/.aldan/config.json`. Reinstalling keeps this file.
+   It also creates [the default configuration](config.example.json) at `~/.aldan/config.json`. Reinstalling keeps this file. An older install with a `codex-delegate` plugin and hooks in `settings.json` is replaced.
 
 3. Build the index of past sessions:
 
@@ -80,16 +80,16 @@ Or edit `~/.aldan/config.json` yourself. The same example looks like this.
 
 Changes apply to the next new subagent across projects. Run `aldan --help` to find the file and fields. Missing or invalid settings leave new tasks in Claude.
 
-A delegated task appears in the Claude Code log as, for example, `Codex ← Explore (read-only)`. Send a follow-up with `SendMessage`, or stop the task with `TaskStop`. Once Codex has started a thread, a message to the same agent can resume it in the same session and directory. See [permissions and task lifecycle](codex-delegate/README.md).
+A delegated task appears in the Claude Code log as, for example, `Codex ← Explore (read-only)`. Send a follow-up with `SendMessage`, or stop the task with `TaskStop`. Once Codex has started a thread, a message to the same agent can resume it in the same session and directory. See [permissions and task lifecycle](plugin/README.md).
 
 ## Update
 
-From an up-to-date checkout, rebuild the binary and run the installer again.
-
 ```bash
-go build -o ~/.local/bin/aldan .
+go install github.com/Konstantinov-Innokentii/aldan@latest
 aldan install
 ```
+
+`aldan version` prints the installed version.
 
 Open a new Claude Code session to load the updated plugin. Your existing `~/.aldan/config.json` stays intact.
 
@@ -100,3 +100,12 @@ aldan uninstall
 ```
 
 This removes the hooks, the permission, the Codex rule and sandbox access, the note, unmodified plugin files, the entire `~/.aldan` directory (including the database and configuration), and the binary.
+
+## Release
+
+Push a version tag from `main`. The workflow runs the tests and creates the GitHub release, and `go install` picks the tag up as `@latest`.
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```

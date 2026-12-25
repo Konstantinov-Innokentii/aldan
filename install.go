@@ -28,21 +28,15 @@ func install(home string, out io.Writer) error {
 	if err := os.Chmod(data, 0o700); err != nil {
 		return err
 	}
+	// The plugin holds the Claude Code hooks, so it goes in before the old ones go.
+	if err := installPlugin(home, out); err != nil {
+		return err
+	}
 	// One update per file, so that the .bak holds the contents from before install.
 	err := updateJSON(filepath.Join(home, ".claude", "settings.json"), out, func(settings map[string]any) (bool, error) {
-		changed, err := addHook(settings, "Stop", map[string]any{"type": "command", "command": syncCommand, "timeout": 60, "async": true})
-		if err != nil {
-			return false, err
-		}
-		for _, event := range []string{"SessionStart", "Stop"} {
-			added, err := addHook(settings, event, watchHook())
-			if err != nil {
-				return false, err
-			}
-			changed = changed || added
-		}
+		unhooked := removeOldHooks(settings)
 		allowed, err := addPermission(settings, "Bash(aldan:*)")
-		return changed || allowed, err
+		return unhooked || allowed, err
 	})
 	if err != nil {
 		return err
@@ -64,7 +58,7 @@ func install(home string, out io.Writer) error {
 			return err
 		}
 	}
-	return installDelegate(home, out)
+	return nil
 }
 
 // The note sits between these markers, so that install can replace and
@@ -169,12 +163,16 @@ func list(parent map[string]any, key string) ([]any, error) {
 // syncCommand keeps the index fresh after every turn.
 const syncCommand = "aldan sync >/dev/null"
 
-// watchCommand waits for mail in a Claude Code session. Claude Code kills a hook
-// at its timeout, so the timeout is a year.
-const watchCommand = "aldan watch"
-
-func watchHook() map[string]any {
-	return map[string]any{"type": "command", "command": watchCommand, "asyncRewake": true, "timeout": 365 * 24 * 60 * 60}
+// removeOldHooks drops the Claude Code hooks that aldan kept in settings.json
+// before its plugin held them.
+func removeOldHooks(settings map[string]any) bool {
+	removed := false
+	for _, hook := range []struct{ event, command string }{{"Stop", syncCommand}, {"SessionStart", "aldan watch"}, {"Stop", "aldan watch"}} {
+		if removeHook(settings, hook.event, hook.command) {
+			removed = true
+		}
+	}
+	return removed
 }
 
 // addHook adds a hook for event, unless one with the same command is there.
@@ -270,16 +268,11 @@ func write(path string, old, updated []byte, out io.Writer) error {
 
 // uninstall removes what install added, the data directory and the binary.
 func uninstall(home, binary string, out io.Writer) error {
-	if err := syncDelegate(home, out, true); err != nil {
+	if err := syncPlugin(home, out, true); err != nil {
 		return err
 	}
 	err := updateJSON(filepath.Join(home, ".claude", "settings.json"), out, func(settings map[string]any) (bool, error) {
-		unhooked := false
-		for _, hook := range []struct{ event, command string }{{"Stop", syncCommand}, {"SessionStart", watchCommand}, {"Stop", watchCommand}} {
-			if removeHook(settings, hook.event, hook.command) {
-				unhooked = true
-			}
-		}
+		unhooked := removeOldHooks(settings)
 		disallowed := removePermission(settings, "Bash(aldan:*)")
 		return unhooked || disallowed, nil
 	})

@@ -81,7 +81,7 @@ function fixture({ cwd } = {}) {
   async function launch(agentId = 'agent') {
     const original = { tool_use_id: 'call-' + agentId, prompt: 'Implement the fix', subagent_type: 'general-purpose' }
     const spawn = async e => call('agent.spawn', e, async changed => {
-      assert.equal(changed.subagentType, 'codex-delegate:worker')
+      assert.equal(changed.subagentType, 'aldan:worker')
       return { agentId }
     })
     await call('tool.runAgent', original, Object.assign(spawn, { signal: new AbortController().signal }))

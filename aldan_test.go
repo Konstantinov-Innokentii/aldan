@@ -971,8 +971,7 @@ func TestInstallKeepsExistingSettings(t *testing.T) {
 
 	text := readFile(t, settings)
 	for _, part := range []string{`"model": "opus"`, `12345678901234567890`, `"Bash(ls:*)"`, `"Bash(rm:*)"`,
-		`sync >/dev/null 2>&1`, `"matcher": "startup"`, `"other"`, rule, `"command": "aldan sync >/dev/null"`, `"async": true`,
-		`"command": "aldan watch"`, `"asyncRewake": true`} {
+		`sync >/dev/null 2>&1`, `"matcher": "startup"`, `"other"`, rule} {
 		if !strings.Contains(text, part) {
 			t.Fatalf("settings lack %q:\n%s", part, text)
 		}
@@ -1023,7 +1022,7 @@ func TestInstallTwiceAddsOnce(t *testing.T) {
 		}
 	}
 	claude, codex, toml := before[paths[0]], before[paths[1]], before[paths[2]]
-	if strings.Count(claude, rule) != 1 || strings.Count(claude, syncCommand) != 1 || strings.Count(claude, `"`+watchCommand+`"`) != 2 ||
+	if strings.Count(claude, rule) != 1 ||
 		strings.Count(codex, syncCommand) != 1 || strings.Count(toml, filepath.Join(home, ".aldan")) != 1 {
 		t.Fatalf("duplicates:\n%s\n%s\n%s", claude, codex, toml)
 	}
@@ -1080,16 +1079,17 @@ func TestInstallAcceptsExistingRoot(t *testing.T) {
 }
 
 func TestInstallRefusesToReplaceOddSettings(t *testing.T) {
-	for name, existing := range map[string]string{
-		"hooks":       `{"hooks": "keep me"}`,
-		"Stop":        `{"hooks": {"Stop": "keep me"}}`,
-		"permissions": `{"permissions": "keep me"}`,
-		"allow":       `{"permissions": {"allow": "keep me"}}`,
-		"invalid":     `{"keep me"`,
+	claude, codex := filepath.Join(".claude", "settings.json"), filepath.Join(".codex", "hooks.json")
+	for name, test := range map[string]struct{ file, existing string }{
+		"hooks":       {codex, `{"hooks": "keep me"}`},
+		"Stop":        {codex, `{"hooks": {"Stop": "keep me"}}`},
+		"permissions": {claude, `{"permissions": "keep me"}`},
+		"allow":       {claude, `{"permissions": {"allow": "keep me"}}`},
+		"invalid":     {claude, `{"keep me"`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			home := t.TempDir()
-			settings := filepath.Join(home, ".claude", "settings.json")
+			settings, existing := filepath.Join(home, test.file), test.existing
 			writeFile(t, settings, existing)
 			if err := install(home, io.Discard); err == nil {
 				t.Fatal("no error")
@@ -1233,12 +1233,40 @@ func TestHelp(t *testing.T) {
 	}
 }
 
+func TestInstallReplacesTheOldPluginAndHooks(t *testing.T) {
+	home := t.TempDir()
+	settings := filepath.Join(home, ".claude", "settings.json")
+	writeFile(t, settings, `{"hooks": {
+  "SessionStart": [{"hooks": [{"type": "command", "command": "aldan watch", "asyncRewake": true}]}],
+  "Stop": [
+    {"hooks": [{"type": "command", "command": "mine"}]},
+    {"hooks": [{"type": "command", "command": "aldan sync >/dev/null", "async": true}]},
+    {"hooks": [{"type": "command", "command": "aldan watch", "asyncRewake": true}]}
+  ]
+}}`)
+	old := filepath.Join(home, ".claude", "skills", "codex-delegate")
+	writeFile(t, filepath.Join(old, "hooks", "register.js"), "old")
+	if err := install(home, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if text := readFile(t, settings); !strings.Contains(text, `"mine"`) || strings.Contains(text, "aldan sync") || strings.Contains(text, "aldan watch") {
+		t.Fatalf("settings:\n%s", text)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatalf("old plugin still present: %v", err)
+	}
+	hooks := readFile(t, filepath.Join(home, ".claude", "skills", "aldan", "hooks", "hooks.json"))
+	if strings.Count(hooks, `"aldan watch"`) != 2 || strings.Count(hooks, syncCommand) != 1 {
+		t.Fatalf("plugin hooks:\n%s", hooks)
+	}
+}
+
 func TestDelegation(t *testing.T) {
 	home := t.TempDir()
 	if err := install(home, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	root := filepath.Join(home, ".claude", "skills", "codex-delegate")
+	root := filepath.Join(home, ".claude", "skills", "aldan")
 	for _, file := range []string{".claude-plugin/plugin.json", "hooks/hooks.json", "hooks/register.js", "hooks/codex.js"} {
 		if readFile(t, filepath.Join(root, file)) == "" {
 			t.Fatalf("empty plugin file %s", file)

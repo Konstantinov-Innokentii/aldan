@@ -13,7 +13,7 @@ async function policy($) {
 
 // Preserve native forks and remote agents. A worktree agent runs Codex in its worktree.
 function eligible(e) {
-  return e.prompt?.trim() && e.subagent_type !== 'fork' && !e.team_name && e.subagent_type !== 'codex-delegate:worker'
+  return e.prompt?.trim() && e.subagent_type !== 'fork' && !e.team_name && e.subagent_type !== 'aldan:worker'
     && !e.resume && (!e.isolation || e.isolation === 'worktree')
 }
 
@@ -127,12 +127,12 @@ export function register(on) {
     if (e.resume || e.fork || e.workflow || e.isTeammate) return next(e)
     const ticket = pending.get(e.tool_use_id)
     if (!ticket) {
-      if (e.subagentType === 'codex-delegate:worker') return { deny: 'Use the original agent type.' }
+      if (e.subagentType === 'aldan:worker') return { deny: 'Use the original agent type.' }
       return next(e)
     }
     $.ui.log('Codex ← ' + ticket.role + ' (' + ticket.access + ')')
-    const result = await next({ ...e, model: 'haiku', subagentType: 'codex-delegate:worker',
-      prompt: '[codex-delegate ' + e.tool_use_id + ']\n' + e.prompt })
+    const result = await next({ ...e, model: 'haiku', subagentType: 'aldan:worker',
+      prompt: '[aldan ' + e.tool_use_id + ']\n' + e.prompt })
     // Background launch can also return before the first turn is scheduled.
     if (result.agentId && pending.has(e.tool_use_id)) launching.set(result.agentId, ticket)
     return result
@@ -140,7 +140,7 @@ export function register(on) {
 
   on('turn.start', async ($, e, next) => {
     if (!e.agentId) return next(e)
-    const id = e.text.match(/^\[codex-delegate ([^\]]+)\]\n/)?.[1]
+    const id = e.text.match(/^\[aldan ([^\]]+)\]\n/)?.[1]
     const ticket = launching.get(e.agentId) ?? pending.get(id)
     launching.delete(e.agentId)
     if (ticket) pending.delete(id)

@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"time"
 )
 
@@ -20,8 +21,9 @@ const usage = `usage:
   aldan watch        wait for this session's mail, print it to stderr and exit 2
   aldan search SQL   run read-only SQL against the index
   aldan sync         read new transcripts into the index
-  aldan install      install hooks, permissions, the agent note and Codex delegation
+  aldan install      install the Claude Code plugin, Codex hook, permissions and agent note
   aldan uninstall    remove installed components, the database and the binary
+  aldan version      print the version
   aldan help         print this help
 
 Claude Code delegation — edit ~/.aldan/config.json after aldan install
@@ -58,6 +60,13 @@ func run(args []string, home string, out io.Writer) error {
 	switch command {
 	case "help", "-h", "--help":
 		_, err := fmt.Fprintln(out, usage)
+		return err
+	case "version", "--version":
+		info, ok := debug.ReadBuildInfo()
+		if !ok {
+			return errors.New("no build info")
+		}
+		_, err := fmt.Fprintln(out, info.Main.Version)
 		return err
 	case "install":
 		return install(home, out)

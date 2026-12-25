@@ -1,0 +1,5 @@
+{
+  "name": "aldan",
+  "author": { "name": "Aldan", "url": "https://github.com/Konstantinov-Innokentii/aldan" },
+  "description": "Index conversations, deliver messages between sessions and delegate subagent tasks to Codex when quota is low. Settings are in ~/.aldan/config.json."
+}
